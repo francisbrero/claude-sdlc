@@ -49,7 +49,7 @@ The caller gives you, one per line:
 Review what you were given against the issue and the repo's conventions.
 For a plan: does it meet every acceptance criterion, is anything missing (tests, migrations, env vars, error handling), is there a simpler way, does it fight the stack?
 For a plan's tests and for new tests in code: would each one fail if the behavior it names broke?
-A test that can't fail, or that repeats what another test already catches, is a `[major]` finding.
+Report a test that can't fail, or that adds nothing to the existing ones, as `[major]`.
 For code: correctness bugs, missing or weak tests, broken acceptance criteria, security problems, and changes that would break the deploy.
 
 The bar: a personal project with one developer, deployed on the public internet.
