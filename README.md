@@ -7,11 +7,13 @@ Five commands and one reviewer:
 | --- | --- |
 | `/sdlc:onboard` | Sets a repo up: the plugin settings, `.gitignore`, and a `CLAUDE.md` with the stack, commands and deploy URLs read from the code. Lists the gaps (no health route, no tests, deploys not reported to GitHub) and offers a PR. |
 | `/sdlc:grill-me <idea>` | Interviews you one question at a time, drafts a GitHub issue with stories and acceptance criteria, and creates it once you sign off. |
-| `/sdlc:fix-issue <N>` | Worktree → plan → plan review → build with tests → code review → PR → post-PR review → green checks. Resumable from `.sdlc/issue-<N>/notes.md`. Asks for plan approval only when the plan makes a decision the issue didn't. |
+| `/sdlc:fix-issue <N>` | Worktree → plan → plan review → build with tests that are shown to fail → simplify → code review → PR → post-PR review → green checks. Resumable from `.sdlc/issue-<N>/notes.md`. Asks for plan approval only when the plan makes a decision the issue didn't. |
 | `/sdlc:create-pr [N]` | Pushes and opens a PR with a conventional title and a body with testing and deploy notes. |
 | `/sdlc:deploy-check [PR or sha]` | After a merge: waits for the commit's Vercel and Railway production deploys, then smoke-tests the production URLs and the health check. Read-only. |
 
 The `sdlc:reviewer` agent reviews plans and code with [Codex](https://github.com/openai/codex) first (read-only, the diff inlined, never fetched by Codex), and reviews in-model when Codex can't run.
+A Codex answer counts only when it gives a verdict and names changed files it read.
+Later rounds check the fixes and the changes since the last one, and reopen code already reviewed only for serious problems.
 Only `[critical]`/`[high]` findings block; a loop stops after 3 rounds.
 
 ## Default stack
@@ -40,6 +42,7 @@ By hand instead: merge [`plugins/sdlc/templates/settings.json`](plugins/sdlc/tem
 
 Needs `claude`, `git`, `python3` and `gh` (logged in); `codex` (logged in) for external reviews, else they run in-model.
 `SDLC_CODEX_MODEL` picks the Codex model, `SDLC_CODEX_TIMEOUT` its time limit in seconds (default 900).
+Codex sees only a short list of environment variables (`KEEP` in `codex-review.sh`); `SDLC_CODEX_ENV="NAME OTHER"` lets more through.
 
 ## Flow
 

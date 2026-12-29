@@ -1,6 +1,6 @@
 #!/bin/bash
 # tests/run.sh: gate-b.sh (including parity with the AI harness's body_sha),
-# codex-review.sh's failure path, repo-setup.sh, the SessionStart hook, the
+# codex-review.sh with a fake codex, repo-setup.sh, the SessionStart hook, the
 # manifests and the command files.
 # The checks are strings eval'd later, on purpose.
 # shellcheck disable=SC2016,SC2034
@@ -53,15 +53,54 @@ check "codex failing exits 75 with the reason" '[ $rc = 75 ] && grep -q "usage l
 printf '#!/bin/sh\nsleep 30\n' >"$t/bin/codex"
 SDLC_CODEX_TIMEOUT=1 PATH="$t/bin:$PATH" "$S/codex-review.sh" "$t/prompt" "$t/out" 2>"$t/err"; rc=$?
 check "codex hanging times out with 75" '[ $rc = 75 ] && grep -q "timed out" "$t/err"'
+# This one writes $CODEX_FAKE_ANSWER, and keeps its stdin and environment.
 cat >"$t/bin/codex" <<'SH'
 #!/bin/bash
 while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
-{ cat; env | grep -c '^GH_TOKEN='; } >"$out"
-exit 0
+cat "$CODEX_FAKE_ANSWER" >"$out"
+cat >"$out.stdin"; env >"$out.env"
 SH
-GH_TOKEN=secret PATH="$t/bin:$PATH" "$S/codex-review.sh" "$t/prompt" "$t/out" >/dev/null 2>&1; rc=$?
-check "codex answering exits 0, prompt on stdin, GH_TOKEN stripped" '[ $rc = 0 ] && [ "$(cat "$t/out")" = "x
-0" ]'
+answer() { printf '%s\n' "$@" >"$t/answer"; }
+codex_review() { CODEX_FAKE_ANSWER="$t/answer" PATH="$t/bin:$PATH" "$S/codex-review.sh" "$t/prompt" "$t/out" "$@" >"$t/log" 2>&1; }
+answer 'MATERIAL_FINDINGS: false' 'FINDINGS: none'
+printf 'x\n\nlast line\n' >"$t/prompt"
+OPENAI_ADMIN_KEY=s GH_TOKEN=s POSTGRES_URL=s DB_PASSWD=s STRIPE=s OPENAI_API_KEY=k EXTRA_ONE=e SDLC_CODEX_ENV="EXTRA_ONE" codex_review; rc=$?
+check "codex answering exits 0, prompt on stdin" '[ $rc = 0 ] && cmp -s "$t/prompt" "$t/out.stdin"'
+check "codex sees no variable that isn't listed" '! grep -qE "^(GH_TOKEN|OPENAI_ADMIN_KEY|POSTGRES_URL|DB_PASSWD|STRIPE)=" "$t/out.env"'
+check "codex keeps its key, HOME and SDLC_CODEX_ENV's names" 'grep -Fqx "OPENAI_API_KEY=k" "$t/out.env" && grep -Fqx "EXTRA_ONE=e" "$t/out.env" && grep -Fqx "HOME=$HOME" "$t/out.env"'
+answer 'Looks good to me.'
+codex_review; rc=$?
+check "an answer without a verdict exits 75" '[ $rc = 75 ] && grep -q "no verdict" "$t/log"'
+printf 'src/a.ts\napp/[id]/page.tsx\n' >"$t/changed"
+answer 'MATERIAL_FINDINGS: false' 'READ: `src/a.ts`, app/[id]/page.tsx' 'FINDINGS: none'
+codex_review "$t/changed"; rc=$?
+check "a clean review that read every changed file passes" '[ $rc = 0 ] && ! grep -q "not read" "$t/log"'
+answer 'MATERIAL_FINDINGS: true' 'READ: src/a.ts, app/[id]/page.tsx' 'FINDINGS:' '- [high] src/a.ts:1: x. Fix: y.'
+codex_review "$t/changed"; rc=$?
+check "a review with material findings passes" '[ $rc = 0 ]'
+printf 'docs/Hello, world.md\n' >"$t/comma"
+answer 'MATERIAL_FINDINGS: false' 'READ: a.md, `docs/Hello, world.md`' 'FINDINGS: none'
+codex_review "$t/comma"; rc=$?
+check "a changed file with a comma in its name is found" '[ $rc = 0 ]'
+: >"$t/none"
+codex_review "$t/none"; rc=$?
+check "an empty list of changed files exits 75" '[ $rc = 75 ] && grep -q "is empty" "$t/log"'
+answer 'MATERIAL_FINDINGS: false' 'READ: src/a.ts' 'FINDINGS: none'
+codex_review "$t/changed"; rc=$?
+check "changed files it didn't read are named" '[ $rc = 0 ] && grep -q "not read: app/\[id\]/page.tsx$" "$t/log"'
+answer 'MATERIAL_FINDINGS: false' 'READ: other/src/a.ts' 'FINDINGS: none'
+codex_review "$t/changed"; rc=$?
+check "a clean review of other files exits 75" '[ $rc = 75 ] && grep -q "wrong target" "$t/log"'
+answer 'MATERIAL_FINDINGS: false' 'FINDINGS: none'
+codex_review "$t/changed"; rc=$?
+check "a review with no READ line exits 75" '[ $rc = 75 ]'
+printf '#!/bin/sh\ncat\necho "stream disconnected"\nexit 1\n' >"$t/bin/codex"
+echo '+ throw new Error("429 rate limit")' >"$t/prompt"
+codex_review; rc=$?
+check "the failure reason never comes from the echoed prompt" '[ $rc = 75 ] && grep -q "exited 1: stream disconnected" "$t/log" && ! grep -q 429 "$t/log"'
+printf '#!/bin/sh\necho "ERROR: usage limit reached"\necho "Warning: no last agent message"\nexit 1\n' >"$t/bin/codex"
+codex_review; rc=$?
+check "a warning after the error doesn't hide it" '[ $rc = 75 ] && grep -q "exited 1: ERROR: usage limit reached" "$t/log"'
 
 # repo-setup.sh in a scratch repo.
 r="$t/repo"; mkdir -p "$r/.claude"; git -C "$r" init -q

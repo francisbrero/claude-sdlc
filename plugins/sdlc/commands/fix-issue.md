@@ -58,7 +58,8 @@ Read the code the issue touches, then write `plan.md`:
 
 - the goal, and each acceptance criterion mapped to the change and the test that proves it;
 - the files to change, in order;
-- the tests to add (unit where the logic is, one end-to-end check per story where the repo has them);
+- the tests to add (unit where the logic is, one end-to-end check per story where the repo has them), each with the breakage it would catch;
+  look for an existing test that already catches it first, and name that one instead of adding another;
 - **stack impact**: Neon schema changes and their migration (it must run on a non-empty database, and the old code must keep working while Railway rolls over), new env vars (which service: Vercel, Railway, both; server-only values never in `NEXT_PUBLIC_`), deploy order (backend before frontend when the frontend needs the new API);
 - risks, and any decision the issue didn't settle.
 
@@ -70,8 +71,9 @@ At the start of each round N (at most 3):
 : harness-step '/sdlc:fix-issue $ARGUMENTS' 'plan review' --round N/3
 ```
 
-Spawn the `sdlc:reviewer` agent with `MODE: plan`, `PLAN: <absolute path to plan.md>`, `ISSUE: $ARGUMENTS`.
-Fix every `[critical]`/`[high]` finding in the plan; fix, accept or defer each `[major]`/`[minor]` with a one-line reason in `notes.md`.
+Spawn the `sdlc:reviewer` agent with `MODE: plan`, `PLAN: <absolute path to plan.md>`, `ISSUE: $ARGUMENTS`, and from round 2 `PREVIOUS: <absolute path to notes.md>`.
+Fix every `[critical]`/`[high]` finding in the plan; fix, accept or defer each `[major]`/`[minor]` with a one-line reason.
+Record each round in `notes.md`: every finding, and `fixed`, `accepted`, `declined` or `deferred` with the reason.
 Stop at `MATERIAL_FINDINGS: false` or after round 3.
 When two rounds find variants of the same problem, stop patching and ask the user about the underlying design.
 
@@ -94,8 +96,26 @@ Also ask when material findings remain after round 3.
 Implement the plan step by step, with its tests.
 Commit in small, conventional commits (`feat: …`, `fix: …`) as you go; never commit `.env*` or secrets.
 Run the repo's lint, typecheck, tests and build until they pass.
+
+**Prove each new test can fail.**
+Commit, break the behavior the test covers (for a bug fix, take the fix out), and run that test: it must fail on the assertion you meant.
+Undo the break, check `git diff` is empty, and record `<test>: fails when <the break>` in `notes.md`.
+Rewrite a test that stays green, or delete it.
+Delete one that repeats an existing test: the same inputs and assertions, not just a test that fails on the same break.
+When a break isn't practical, record why.
+
 Check every acceptance criterion and note in `notes.md` how you checked it.
 If the plan turns out wrong, update `plan.md` and say why in `notes.md`; ask the user only when the change is a new product decision.
+
+**Then simplify**, before anyone reviews it:
+
+```bash
+: harness-step '/sdlc:fix-issue $ARGUMENTS' 'simplify'
+```
+
+Run the `simplify` skill on the branch's diff; without it, reread the diff yourself for code the repo already has, dead code and needless layers.
+Behavior and the acceptance criteria stay the same.
+The skill ends with a report that looks like the end of the job, and it isn't: in the same turn, rerun the checks, commit, update `notes.md` and go on to step 7.
 
 ## 7. Code review
 
@@ -107,7 +127,12 @@ At the start of each round N (at most 3):
 
 Spawn `sdlc:reviewer` with `MODE: code`, `BASE: origin/<default branch>`, `ISSUE: $ARGUMENTS`.
 Record `git rev-parse HEAD` and the `REVIEWER:` line of each round in `notes.md`.
-Triage as in step 4; after fixes, rerun the checks and commit.
+Triage and record as in step 4; after fixes, rerun the checks and commit, so the next round sees them.
+A test added for a finding must be shown to fail too (step 6).
+
+From round 2, add `PREVIOUS: <absolute path to notes.md>`, and `SINCE: <sha>` with the head of the last `external` round.
+Leave `SINCE` out when no round was external yet: Codex hasn't read the code, so it reviews all of it.
+
 Stop at `MATERIAL_FINDINGS: false` or after round 3; tell the user about any material finding left.
 
 ## 8. Open the PR
@@ -126,10 +151,10 @@ Its review line records the last code review round: its head, and `external` or 
 ```
 
 **Skip it** when the PR head is the commit the last code review saw, and that review was `external` and clean: record `post-PR review: skipped, head <sha> already reviewed` in `notes.md`.
-Otherwise spawn `sdlc:reviewer` with `MODE: code` and `PR: <number>`, triage and fix as in step 7 (at most 3 rounds), push, and after each round rewrite the PR body's `<!-- harness-review: ... -->` line for the head it reviewed (`gh pr view --json body`, replace the line, `gh pr edit --body-file`).
+Otherwise spawn `sdlc:reviewer` with `MODE: code` and `PR: <number>`, triage and fix as in step 7 (at most 3 rounds, with `PREVIOUS` and `SINCE` as there, from the first one), push, and after each round rewrite the PR body's `<!-- harness-review: ... -->` line for the head it reviewed (`gh pr view --json body`, replace the line, `gh pr edit --body-file`).
 
 **A Codex rerun.**
-When this session is resumed with "Run /sdlc:fix-issue's post-PR code review for PR #<P> on Codex …" (the AI harness does this after an in-model review, once Codex has room), skip the other steps: spawn `sdlc:reviewer` with `MODE: code`, `PR: <P>` and `EXTERNAL_ONLY: true`.
+When this session is resumed with "Run /sdlc:fix-issue's post-PR code review for PR #<P> on Codex …" (the AI harness does this after an in-model review, once Codex has room), skip the other steps: spawn `sdlc:reviewer` with `MODE: code`, `PR: <P>` and `EXTERNAL_ONLY: true` (no `SINCE`: this is a full review).
 On `REVIEWER: unavailable`, stop without editing anything.
 Otherwise set the review line to `reviewer=external` for the head reviewed, fix the findings as in any round, and go on to step 10.
 
