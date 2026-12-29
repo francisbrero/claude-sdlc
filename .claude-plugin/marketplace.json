@@ -1,0 +1,14 @@
+{
+  "name": "francisbrero",
+  "owner": {
+    "name": "Francis Brero"
+  },
+  "description": "A small AI SDLC for personal projects: idea to issue, issue to reviewed PR, PR to a verified deploy.",
+  "plugins": [
+    {
+      "name": "sdlc",
+      "source": "./plugins/sdlc",
+      "description": "/sdlc:grill-me, /sdlc:fix-issue, /sdlc:create-pr, /sdlc:deploy-check and a Codex-first reviewer. Assumes Vercel + Railway + Neon by default; each repo's CLAUDE.md can say otherwise."
+    }
+  ]
+}

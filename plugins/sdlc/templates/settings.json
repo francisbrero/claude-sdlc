@@ -1,0 +1,18 @@
+{
+  "extraKnownMarketplaces": {
+    "francisbrero": {
+      "source": {
+        "source": "github",
+        "repo": "francisbrero/claude-sdlc"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "sdlc@francisbrero": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(: harness-step:*)"
+    ]
+  }
+}
