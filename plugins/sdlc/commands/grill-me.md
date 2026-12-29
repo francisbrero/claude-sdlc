@@ -58,7 +58,9 @@ Write the draft to a temp file in this shape:
 <frontend / backend / database changes, migrations, env vars, free-tier concerns; "none" when none>
 ```
 
-Keep it small: if it needs more than about four stories, propose splitting it into separate issues.
+Keep the scope to what the idea needs, and file it as one issue, however many stories that takes: every extra issue pays again for its own plan, reviews and PR.
+Propose a split only when a part stands alone: it ships or rolls back separately (a migration that must be live first), or it is useful before the rest is done.
+Then say which part and why, and make each issue a result someone can see, never a layer ("the backend half").
 
 ## 4. Sign-off (Gate B)
 
