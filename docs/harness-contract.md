@@ -14,9 +14,8 @@ Change one only together with the harness.
 ## Using it from the harness
 
 In the harness's `repos.conf`, set the repo's fix command: `fix=/sdlc:fix-issue`.
-Enable the plugin in the repo's committed `.claude/settings.json` (`plugins/sdlc/templates/settings.json`), and install it for each harness account from the checkout:
+Onboard the repo once (`install.sh`, then `/sdlc:onboard`, and merge its PR so `.claude/settings.json` is on the default branch), then install the plugin for each harness account, from the checkout:
 
 ```bash
-CLAUDE_CONFIG_DIR=<account dir> claude plugin marketplace add francisbrero/claude-sdlc
-CLAUDE_CONFIG_DIR=<account dir> claude plugin install sdlc@francisbrero --scope project
+CLAUDE_CONFIG_DIR=<account dir> bash <(curl -fsSL https://raw.githubusercontent.com/francisbrero/claude-sdlc/main/install.sh)
 ```

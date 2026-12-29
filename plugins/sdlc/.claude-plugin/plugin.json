@@ -1,7 +1,7 @@
 {
   "name": "sdlc",
-  "version": "0.1.0",
-  "description": "Idea → GitHub issue (/sdlc:grill-me), issue → reviewed, CI-green PR (/sdlc:fix-issue, /sdlc:create-pr), merged → deploy verified (/sdlc:deploy-check). Plans and code are reviewed by Codex first, by Claude when Codex can't run.",
+  "version": "0.2.0",
+  "description": "Repo setup (install.sh, /sdlc:onboard), idea → GitHub issue (/sdlc:grill-me), issue → reviewed, CI-green PR (/sdlc:fix-issue, /sdlc:create-pr), merged → deploy verified (/sdlc:deploy-check). Plans and code are reviewed by Codex first, by Claude when Codex can't run.",
   "author": {
     "name": "Francis Brero"
   },

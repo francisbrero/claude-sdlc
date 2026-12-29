@@ -1,6 +1,7 @@
 #!/bin/bash
 # tests/run.sh: gate-b.sh (including parity with the AI harness's body_sha),
-# codex-review.sh's failure path, the manifests and the command files.
+# codex-review.sh's failure path, repo-setup.sh, the SessionStart hook, the
+# manifests and the command files.
 # The checks are strings eval'd later, on purpose.
 # shellcheck disable=SC2016,SC2034
 set -u
@@ -62,8 +63,50 @@ GH_TOKEN=secret PATH="$t/bin:$PATH" "$S/codex-review.sh" "$t/prompt" "$t/out" >/
 check "codex answering exits 0, prompt on stdin, GH_TOKEN stripped" '[ $rc = 0 ] && [ "$(cat "$t/out")" = "x
 0" ]'
 
+# repo-setup.sh in a scratch repo.
+r="$t/repo"; mkdir -p "$r/.claude"; git -C "$r" init -q
+printf '{"permissions": {"allow": ["Bash(npm test:*)"]}, "model": "opus"}\n' >"$r/.claude/settings.json"
+printf 'node_modules' >"$r/.gitignore"
+setup() { SDLC_SETUP_OFFLINE=1 bash "$S/repo-setup.sh" "$@" >"$t/setup.out" 2>&1; }
+setup --check "$r"; rc=$?
+check "check: reports what's missing, exit 1" '[ $rc = 1 ] && grep -q "^missing  settings" "$t/setup.out" && grep -q "^missing  claude-md" "$t/setup.out"'
+check "check: changes nothing" '! grep -q sdlc "$r/.claude/settings.json" && [ "$(cat "$r/.gitignore")" = node_modules ]'
+setup --fix "$r"
+check "fix: keeps existing settings and adds the plugin" '/usr/bin/python3 -c "
+import json,sys; d=json.load(open(sys.argv[1]))
+assert d[\"model\"]==\"opus\" and d[\"enabledPlugins\"][\"sdlc@francisbrero\"] is True
+assert d[\"permissions\"][\"allow\"]==[\"Bash(npm test:*)\",\"Bash(: harness-step:*)\"]
+assert d[\"extraKnownMarketplaces\"][\"francisbrero\"][\"source\"][\"repo\"]==\"francisbrero/claude-sdlc\"" "$r/.claude/settings.json"'
+check "fix: appends the gitignore lines on new lines" '[ "$(cat "$r/.gitignore")" = "node_modules
+.sdlc/
+.env
+.env*.local" ]'
+cp "$r/.claude/settings.json" "$t/s1"; cp "$r/.gitignore" "$t/g1"
+setup --fix "$r"
+check "fix twice: no change" 'cmp -s "$t/s1" "$r/.claude/settings.json" && cmp -s "$t/g1" "$r/.gitignore"'
+printf '# x\n\n## Stack\n\n## Commands\n\n## Deploy\n' >"$r/CLAUDE.md"
+setup --check "$r"; rc=$?
+check "check: a set-up repo exits 0" '[ $rc = 0 ]'
+printf '.env\n' >"$r/.env"; git -C "$r" add -f .env
+setup --check "$r"
+check "check: warns about a tracked .env" 'grep -q "^warn     secrets" "$t/setup.out"'
+printf 'not json' >"$r/.claude/settings.json"
+setup --fix "$r"; rc=$?
+check "fix: leaves invalid settings alone, exit 1" '[ $rc = 1 ] && [ "$(cat "$r/.claude/settings.json")" = "not json" ]'
+setup --check "$t"; rc=$?
+check "outside a git repo: exit 2" '[ $rc = 2 ]'
+
+# The SessionStart hook.
+H=plugins/sdlc/hooks/session-start.sh
+check "hook: silent in a set-up repo" '[ -z "$(CLAUDE_PROJECT_DIR="$r" sh "$H")" ]'
+rm "$r/CLAUDE.md"
+check "hook: suggests /sdlc:onboard without CLAUDE.md" 'CLAUDE_PROJECT_DIR="$r" sh "$H" | grep -q "/sdlc:onboard"'
+printf '## Stack\n' >"$r/CLAUDE.md"
+check "hook: names the missing sections" 'CLAUDE_PROJECT_DIR="$r" sh "$H" | grep -q "## Commands, ## Deploy)"'
+check "hook: silent outside a git repo" '[ -z "$(CLAUDE_PROJECT_DIR="$t" sh "$H")" ]'
+
 # Manifests and command files.
-for j in .claude-plugin/marketplace.json plugins/sdlc/.claude-plugin/plugin.json plugins/sdlc/templates/settings.json; do
+for j in .claude-plugin/marketplace.json plugins/sdlc/.claude-plugin/plugin.json plugins/sdlc/templates/settings.json plugins/sdlc/hooks/hooks.json; do
   check "valid JSON: $j" '/usr/bin/python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$j"'
 done
 for f in plugins/sdlc/commands/*.md plugins/sdlc/agents/*.md; do
@@ -73,7 +116,7 @@ for f in plugins/sdlc/commands/*.md; do
   check "step markers name the command: $f" '! grep "^: harness-step" "$f" | grep -v "^: harness-step .\/sdlc:$(basename "$f" .md)" | grep -q .'
 done
 if command -v shellcheck >/dev/null 2>&1; then
-  check "shellcheck" 'shellcheck $S/*.sh tests/run.sh'
+  check "shellcheck" 'shellcheck $S/*.sh install.sh plugins/sdlc/hooks/*.sh tests/run.sh'
 else
   echo "skip shellcheck (not installed)"
 fi
