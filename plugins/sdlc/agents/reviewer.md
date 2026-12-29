@@ -38,7 +38,7 @@ The caller gives you, one per line:
    - Exit 0: read `review.md`.
      Check each finding cites a file and line that exist in the plan or diff you sent; drop one that doesn't, and say so.
      When every finding is dropped that way, Codex reviewed the wrong thing: treat it as a failure (`wrong target`).
-     If the script printed `not read: <files>`, ignore deleted, generated and lock files in that list, and run Codex once more on the diff of the others alone (with those files as `changed`), then merge the findings.
+     If the script printed `not read: <files>`, ignore generated and lock files in that list (never a deleted source file), and run Codex once more on the diff of the others alone (with those files as `changed`), then merge the findings.
      Files still not read: with `EXTERNAL_ONLY: true`, answer `REVIEWER: unavailable (codex skipped <files>)` and nothing else; otherwise review them yourself and answer `REVIEWER: in-model (codex skipped <files>)`, keeping Codex's findings.
      Everything read: answer `REVIEWER: external (codex)`.
    - Exit 75 (or a wrong target), with the reason on the last line of stderr: with `EXTERNAL_ONLY: true`, answer `REVIEWER: unavailable (<reason>)` and nothing else.

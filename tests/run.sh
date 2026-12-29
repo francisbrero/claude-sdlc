@@ -67,7 +67,7 @@ printf 'x\n\nlast line\n' >"$t/prompt"
 OPENAI_ADMIN_KEY=s GH_TOKEN=s POSTGRES_URL=s DB_PASSWD=s STRIPE=s OPENAI_API_KEY=k EXTRA_ONE=e SDLC_CODEX_ENV="EXTRA_ONE" codex_review; rc=$?
 check "codex answering exits 0, prompt on stdin" '[ $rc = 0 ] && cmp -s "$t/prompt" "$t/out.stdin"'
 check "codex sees no variable that isn't listed" '! grep -qE "^(GH_TOKEN|OPENAI_ADMIN_KEY|POSTGRES_URL|DB_PASSWD|STRIPE)=" "$t/out.env"'
-check "codex keeps its key, HOME and SDLC_CODEX_ENV's names" 'grep -qx "OPENAI_API_KEY=k" "$t/out.env" && grep -qx "EXTRA_ONE=e" "$t/out.env" && grep -qx "HOME=$HOME" "$t/out.env"'
+check "codex keeps its key, HOME and SDLC_CODEX_ENV's names" 'grep -Fqx "OPENAI_API_KEY=k" "$t/out.env" && grep -Fqx "EXTRA_ONE=e" "$t/out.env" && grep -Fqx "HOME=$HOME" "$t/out.env"'
 answer 'Looks good to me.'
 codex_review; rc=$?
 check "an answer without a verdict exits 75" '[ $rc = 75 ] && grep -q "no verdict" "$t/log"'
