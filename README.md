@@ -13,7 +13,7 @@ Five commands and one reviewer:
 
 The `sdlc:reviewer` agent reviews plans and code with [Codex](https://github.com/openai/codex) first (read-only, the diff inlined, never fetched by Codex), and reviews in-model when Codex can't run.
 A Codex answer counts only when it gives a verdict and names changed files it read.
-Later rounds check the fixes and the changes since the last one, and reopen the rest only for serious problems.
+Later rounds check the fixes and the changes since the last one, and reopen code already reviewed only for serious problems.
 Only `[critical]`/`[high]` findings block; a loop stops after 3 rounds.
 
 ## Default stack

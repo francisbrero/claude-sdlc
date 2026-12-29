@@ -101,7 +101,7 @@ Run the repo's lint, typecheck, tests and build until they pass.
 Commit, break the behavior the test covers (for a bug fix, take the fix out), and run that test: it must fail on the assertion you meant.
 Undo the break, check `git diff` is empty, and record `<test>: fails when <the break>` in `notes.md`.
 Rewrite a test that stays green, or delete it.
-Delete one whose break an existing test already catches.
+Delete one that repeats an existing test: the same inputs and assertions, not just a test that fails on the same break.
 When a break isn't practical, record why.
 
 Check every acceptance criterion and note in `notes.md` how you checked it.

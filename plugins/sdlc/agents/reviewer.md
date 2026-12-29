@@ -38,8 +38,9 @@ The caller gives you, one per line:
    - Exit 0: read `review.md`.
      Check each finding cites a file and line that exist in the plan or diff you sent; drop one that doesn't, and say so.
      When every finding is dropped that way, Codex reviewed the wrong thing: treat it as a failure (`wrong target`).
-     If the script printed `not read: <files>`, review those files yourself and mark your findings `(in-model)`.
-     Answer `REVIEWER: external (codex)`.
+     If the script printed `not read: <files>`, ignore deleted, generated and lock files in that list, and run Codex once more on the diff of the others alone (with those files as `changed`), then merge the findings.
+     Files still not read: with `EXTERNAL_ONLY: true`, answer `REVIEWER: unavailable (codex skipped <files>)` and nothing else; otherwise review them yourself and answer `REVIEWER: in-model (codex skipped <files>)`, keeping Codex's findings.
+     Everything read: answer `REVIEWER: external (codex)`.
    - Exit 75 (or a wrong target), with the reason on the last line of stderr: with `EXTERNAL_ONLY: true`, answer `REVIEWER: unavailable (<reason>)` and nothing else.
      Otherwise do the review yourself, from the same materialized inputs and the same instructions, and answer `REVIEWER: in-model (<reason>)`.
 
@@ -67,8 +68,8 @@ Work in this order:
    Report it again if it doesn't.
    The outcomes are the author's claims, not facts.
 2. With `SINCE`, review the changes since that commit as closely as a first review: fixes bring their own bugs.
-3. With `SINCE`, or for a plan, report only `[critical]` and `[high]` problems in what an earlier round already passed.
-   Without `SINCE`, Codex hasn't read this code yet: review all of it at every severity.
+3. With `SINCE`, report only `[critical]` and `[high]` problems in what an earlier round already passed.
+   Without `SINCE`, review everything at every severity: it is a plan, or code Codex hasn't read yet.
 
 Don't repeat a finding the author declined or accepted with a reason, unless the reason is wrong; then say why.
 

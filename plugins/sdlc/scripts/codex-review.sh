@@ -28,7 +28,7 @@ unusable() { echo "codex-review: $1" >&2; exit 75; }
 
 command -v codex >/dev/null 2>&1 || unusable "codex is not installed"
 
-KEEP='^(PATH|HOME|USER|LOGNAME|SHELL|TERM|TMPDIR|TZ|LANG|LC_[A-Z]+|XDG_[A-Z_]+|CODEX_[A-Z_]+|OPENAI_[A-Z_]+|SSL_CERT_(FILE|DIR)|(HTTPS?|ALL|NO)_PROXY|(https?|all|no)_proxy)$'
+KEEP='^(PATH|HOME|USER|LOGNAME|SHELL|TERM|TMPDIR|TZ|LANG|LC_[A-Z]+|XDG_[A-Z_]+|CODEX_[A-Z_]+|OPENAI_(API_KEY|BASE_URL|ORGANIZATION|PROJECT)|SSL_CERT_(FILE|DIR)|(HTTPS?|ALL|NO)_PROXY|(https?|all|no)_proxy)$'
 vars=()
 while IFS= read -r name; do
   if [[ $name =~ $KEEP || " ${SDLC_CODEX_ENV:-} " == *" $name "* ]]; then vars+=("$name=${!name}"); fi
@@ -52,22 +52,27 @@ if [ "$rc" -ne 0 ] || [ ! -s "$out" ]; then
   # about rate limits is reported as one.
   own=$(awk 'FILENAME == ARGV[1] { sent[$0]; next } NF && !($0 in sent)' "$prompt" "$log" | tail -n 20)
   printf '%s\n' "$own" >&2
-  unusable "codex exited $rc${own:+: ${own##*$'\n'}}"
+  # The last error line; a warning can follow it. Without one, the last line.
+  reason=$(printf '%s\n' "$own" | grep -iE '^([^ ]+ +)?error\b' | tail -n 1)
+  [ -n "$reason" ] || reason=${own##*$'\n'}
+  unusable "codex exited $rc${reason:+: $reason}"
 fi
 
 # shellcheck disable=SC2016 # literal backticks: the line may be formatted
 grep -qE '^[*` ]*MATERIAL_FINDINGS:[*` ]*(true|false)[*` ]*$' "$out" || unusable "the answer has no verdict"
 
-if [ -s "$changed" ]; then
+if [ -n "$changed" ]; then
+  [ -s "$changed" ] || unusable "the list of changed files is empty"
+  # Look each path up between separators instead of splitting the line: a file
+  # name may hold a comma.
   missed=$(awk '
     FILENAME == ARGV[1] {
       if ($0 !~ /^[*` ]*READ:/) next
-      sub(/^[*` ]*READ:/, "")
-      n = split($0, part, ",")
-      for (i = 1; i <= n; i++) { gsub(/^[*` \t]+|[*` \t\r]+$/, "", part[i]); read[part[i]] }
+      sub(/^[*` ]*READ:[* ]*/, ""); gsub(/[`\r]/, ""); sub(/[* \t]+$/, "")
+      read = read ", " $0 ", "
       next
     }
-    NF && !($0 in read)' "$out" "$changed")
+    NF && !index(read, ", " $0 ", ")' "$out" "$changed")
   total=$(grep -c . "$changed")
   left=$(printf '%s' "$missed" | grep -c .)
   [ "$left" -lt "$total" ] || unusable "wrong target: the answer names none of the $total changed files as read"
