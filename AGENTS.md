@@ -12,7 +12,9 @@ A small Claude Code plugin that takes a personal project from idea to verified d
 ## Check
 
 Run `tests/run.sh` before every commit, with `shellcheck` installed (it is skipped when missing).
-It needs no network and no Codex login. CI runs it on macOS and Linux.
+It needs no network and no Codex login.
+There is no CI, so nothing else catches a miss.
+After changing a script, run it on Linux too, in an Ubuntu container with `git`, `python3`, `perl` and `shellcheck`.
 
 ## Rules
 
