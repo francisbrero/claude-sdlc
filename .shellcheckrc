@@ -1,0 +1,2 @@
+# `test && test || usage` is meant that way here; only older shellcheck versions flag it.
+disable=SC2015
